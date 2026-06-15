@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodieExpress | Deliciousness Delivered</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    // Custom brand colors for a more refined look
+                    // Using a more neutral base with a strong accent
+                    colors: {
+                        zinc: { 50: '#fafafa', 100: '#f4f4f5', 200: '#e4e4e7', 300: '#d4d4d8', 400: '#a1a1aa', 500: '#71717a', 600: '#52525b', 700: '#3f3f46', 800: '#27272a', 900: '#18181b' },
+                        brand: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .scrollbar-hide::-webkit-scrollbar { display: none; } /* For Chrome, Safari, Opera */
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; } /* For IE and Firefox */
+        html { scroll-behavior: smooth; } /* Smooth scrolling for anchor links */
+        
+        /* Animation for filtering cards */
+        .restaurant-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); } /* Smooth transition for hidden/shown cards */
+        .card-hidden {
+            opacity: 0;
+            transform: scale(0.9);
+            pointer-events: none;
+            position: absolute;
+        }
+
+        #restaurant-modal { transition: opacity 0.3s ease; } /* Modal fade transition */
+
+        /* Cart Badge Styling */
+        .cart-badge {
+            position: absolute;
+            top: -4px;
+            right: -6px;
+            font-size: 9px;
+            padding: 2px 6px;
+        }
+
+        /* Keyframes for pulse animation */
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .5;
+            }
+        }
+        /* Toast Notifications */
+        #toast-container {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            pointer-events: none;
+        }
+        /* Dark mode transitions */
+        body { transition: background-color 0.3s ease, color 0.3s ease; }
+    </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 font-sans antialiased">
+<body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 font-sans antialiased">
+
+    <!-- Navigation -->
+    <nav class="bg-white/80 backdrop-blur-md border-b border-zinc-100 sticky top-0 z-50">
+    <nav class="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-zinc-100 dark:border-zinc-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="text-brand-600 text-2xl font-black tracking-tighter italic">FOODIE.</span>
+                </div>
+
+                <!-- Mobile menu button -->
+                <div class="md:hidden flex items-center gap-4">
+                    <button onclick="toggleDarkMode()" class="text-zinc-600 dark:text-zinc-400 p-2">
+                        <i class="fa-solid fa-moon dark:hidden"></i>
+                        <i class="fa-solid fa-sun hidden dark:block"></i>
+                    </button>
+                    <button class="nav-link relative text-slate-600" data-nav="Cart">
+                        <i class="fa-solid fa-cart-shopping"></i>
+                        <span class="cart-badge bg-brand-600 text-white rounded-full flex items-center justify-center">0</span>
+                    </button>
+                    <button id="mobile-menu-button" class="text-zinc-700 hover:text-brand-600 focus:outline-none">
+                        <i class="fa-solid fa-bars text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-10">
+                    <a href="#offers-section" class="nav-link text-zinc-600 hover:text-brand-600 font-semibold text-sm transition">Offers</a>
+                    <a href="#" class="nav-link text-zinc-600 hover:text-brand-600 font-semibold text-sm transition" data-nav="Help">Help</a>
+                    <a href="#" id="auth-nav-link" class="nav-link text-zinc-600 hover:text-brand-600 font-semibold text-sm transition flex items-center" data-nav="Sign In">
+                    <button onclick="toggleDarkMode()" class="text-zinc-600 dark:text-zinc-400 hover:text-brand-600 transition p-2">
+                        <i class="fa-solid fa-moon dark:hidden"></i>
+                        <i class="fa-solid fa-sun hidden dark:block"></i>
+                    </button>
+                    <a href="#offers-section" class="nav-link text-zinc-600 dark:text-zinc-400 hover:text-brand-600 font-semibold text-sm transition">Offers</a>
+                    <a href="#" class="nav-link text-zinc-600 dark:text-zinc-400 hover:text-brand-600 font-semibold text-sm transition" data-nav="Help">Help</a>
+                    <a href="#" id="auth-nav-link" class="nav-link text-zinc-600 dark:text-zinc-400 hover:text-brand-600 font-semibold text-sm transition flex items-center" data-nav="Sign In">
+                        <i class="fa-regular fa-user mr-2"></i> Sign In
+                    </a>
+                    <a href="#" class="nav-link bg-zinc-900 text-white px-5 py-2.5 rounded-full text-sm font-bold flex items-center relative hover:bg-zinc-800 transition shadow-lg shadow-zinc-200" data-nav="Cart">
+                    <a href="#" class="nav-link bg-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 text-white px-5 py-2.5 rounded-full text-sm font-bold flex items-center relative hover:bg-zinc-800 transition shadow-lg shadow-zinc-200" data-nav="Cart">
+                        <i class="fa-solid fa-cart-shopping mr-2"></i> Cart
+                        <span class="cart-badge bg-brand-600 text-white rounded-full flex items-center justify-center">0</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-zinc-200 px-4 py-4 space-y-4">
+            <a href="#offers-section" class="nav-link block text-zinc-700 hover:text-brand-600 font-semibold">Offers</a>
+            <a href="#" class="nav-link block text-zinc-700 hover:text-brand-600 font-semibold" data-nav="Help">Help</a>
+            <a href="#" id="mobile-auth-nav-link" class="nav-link block text-zinc-700 hover:text-brand-600 font-semibold" data-nav="Sign In">Sign In</a>
+            <a href="#" class="nav-link block text-zinc-700 hover:text-brand-600 font-semibold" data-nav="Cart">Cart</a>
+        <div id="mobile-menu" class="hidden md:hidden bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-4 py-4 space-y-4">
+            <a href="#offers-section" class="nav-link block text-zinc-700 dark:text-zinc-300 hover:text-brand-600 font-semibold">Offers</a>
+            <a href="#" class="nav-link block text-zinc-700 dark:text-zinc-300 hover:text-brand-600 font-semibold" data-nav="Help">Help</a>
+            <a href="#" id="mobile-auth-nav-link" class="nav-link block text-zinc-700 dark:text-zinc-300 hover:text-brand-600 font-semibold" data-nav="Sign In">Sign In</a>
+            <a href="#" class="nav-link block text-zinc-700 dark:text-zinc-300 hover:text-brand-600 font-semibold" data-nav="Cart">Cart</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section: Clean & High Contrast -->
+    <header class="bg-white py-20 px-4 border-b border-zinc-50">
+    <header class="bg-white dark:bg-zinc-950 py-20 px-4 border-b border-zinc-50 dark:border-zinc-900">
+        <div class="max-w-4xl mx-auto text-center">
+            <h1 class="text-5xl md:text-7xl font-extrabold text-zinc-900 mb-6 tracking-tight">
+            <h1 class="text-5xl md:text-7xl font-extrabold text-zinc-900 dark:text-zinc-100 mb-6 tracking-tight">
+                Hungry? We've got you covered.
+            </h1>
+            <p class="text-zinc-500 text-xl mb-10 max-w-2xl mx-auto leading-relaxed">Experience the best local restaurants delivered to your doorstep in minutes.</p>
+            
+            <div class="max-w-2xl mx-auto bg-white rounded-2xl p-2 flex items-center shadow-2xl shadow-zinc-200 border border-zinc-100">
+            <div class="max-w-2xl mx-auto bg-white dark:bg-zinc-900 rounded-2xl p-2 flex items-center shadow-2xl shadow-zinc-200 dark:shadow-none border border-zinc-100 dark:border-zinc-800">
+                <i class="fa-solid fa-magnifying-glass text-zinc-400 ml-5 mr-1"></i>
+                <input id="search-input" type="text" placeholder="Search for restaurants or dishes..." class="w-full p-4 focus:outline-none text-zinc-800 font-medium">
+                <input id="search-input" type="text" placeholder="Search for restaurants or dishes..." class="w-full p-4 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-transparent font-medium">
+                <button id="locate-me-btn" class="p-4 text-zinc-400 hover:text-brand-600 transition-colors tooltip" title="Use current location">
+                    <i class="fa-solid fa-location-crosshairs"></i>
+                </button>
+                <button id="find-food-btn" class="bg-brand-600 text-white px-10 py-4 rounded-xl font-bold hover:bg-brand-700 transition-all shadow-lg shadow-brand-300">
+                    FIND FOOD
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Categories Section -->
+    <main class="max-w-7xl mx-auto py-12 px-4 flex">
+        <!-- Filter Sidebar -->
+        <aside id="filter-sidebar" class="fixed md:sticky top-0 md:top-24 left-0 h-full w-64 bg-white shadow-xl md:shadow-none border-r border-zinc-100 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out p-6 overflow-y-auto">
+        <aside id="filter-sidebar" class="fixed md:sticky top-0 md:top-24 left-0 h-full w-64 bg-white dark:bg-zinc-900 shadow-xl md:shadow-none border-r border-zinc-100 dark:border-zinc-800 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out p-6 overflow-y-auto">
+            <div class="flex justify-between items-center mb-6 md:hidden">
+                <h3 class="text-xl font-bold text-zinc-800">Filters</h3>
+                <button id="close-sidebar" class="text-zinc-400 hover:text-zinc-600">
+                    <i class="fa-solid fa-xmark text-2xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-8">
+                <!-- Price Range Filter -->
+                <div>
+                    <h4 class="font-bold text-zinc-800 mb-4 text-sm uppercase tracking-wider">Price Range</h4>
+                    <div class="space-y-3">
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="price" data-filter-value="$">
+                            <span class="ml-3 text-sm font-medium">$ (Budget-friendly)</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="price" data-filter-value="$$">
+                            <span class="ml-3 text-sm font-medium">$$ (Moderate)</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="price" data-filter-value="$$$">
+                            <span class="ml-3 text-sm font-medium">$$$ (Expensive)</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="price" data-filter-value="$$$$">
+                            <span class="ml-3 text-sm font-medium">$$$$ (Luxury)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Rating Filter -->
+                <div>
+                    <h4 class="font-bold text-zinc-800 mb-4 text-sm uppercase tracking-wider">Rating</h4>
+                    <div class="space-y-3">
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="radio" name="rating-filter" class="form-radio h-4 w-4 text-brand-600 focus:ring-brand-500" data-filter-group="rating" data-filter-value="4.0">
+                            <span class="ml-3 text-sm font-medium">4.0+ Stars</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="radio" name="rating-filter" class="form-radio h-4 w-4 text-brand-600 focus:ring-brand-500" data-filter-group="rating" data-filter-value="3.0">
+                            <span class="ml-3 text-sm font-medium">3.0+ Stars</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="radio" name="rating-filter" class="form-radio h-4 w-4 text-brand-600 focus:ring-brand-500" data-filter-group="rating" data-filter-value="0" checked>
+                            <span class="ml-3 text-sm font-medium">Any Rating</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Delivery Time Filter -->
+                <div>
+                    <h4 class="font-bold text-zinc-800 mb-4 text-sm uppercase tracking-wider">Delivery Time</h4>
+                    <div class="space-y-3">
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="time" data-filter-value="30">
+                            <span class="ml-3 text-sm font-medium">Under 30 minutes</span>
+                        </label>
+                        <label class="flex items-center text-zinc-700 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-4 w-4 text-brand-600 rounded focus:ring-brand-500" data-filter-group="time" data-filter-value="45">
+                            <span class="ml-3 text-sm font-medium">Under 45 minutes</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-10 space-y-4">
+                <button id="apply-filters-btn" class="w-full bg-brand-600 text-white py-3 rounded-xl font-bold hover:bg-brand-700 transition shadow-lg shadow-brand-200">Apply Filters</button>
+                <button id="clear-filters-btn" class="w-full bg-zinc-100 text-zinc-700 py-3 rounded-xl font-bold hover:bg-zinc-200 transition">Clear Filters</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 md:pl-8">
+        <!-- Offers Banner Section -->
+        <section id="offers-section" class="mb-12 scroll-mt-24">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-zinc-900 rounded-3xl p-8 text-white flex justify-between items-center cursor-pointer hover:translate-y-[-4px] transition-all border border-zinc-800 shadow-xl">
+                    <div>
+                        <h3 class="text-3xl font-black italic">50% OFF</h3>
+                        <p class="text-zinc-400 mt-1">On your first order above $15</p>
+                        <div class="mt-6 inline-block bg-brand-600 text-white px-4 py-2 rounded-lg font-bold text-xs tracking-widest uppercase">WELCOME50</div>
+                    </div>
+                    <img src="https://cdn-icons-png.flaticon.com/512/3481/3481061.png" class="w-24 h-24 object-contain opacity-80" alt="Promo">
+                </div>
+                <div class="bg-brand-50 rounded-3xl p-8 text-slate-900 flex justify-between items-center cursor-pointer hover:translate-y-[-4px] transition-all border border-brand-100 shadow-xl shadow-brand-50">
+                    <div>
+                        <h3 class="text-3xl font-black italic text-brand-600">FREE DELIVERY</h3>
+                        <p class="text-brand-700/60 mt-1">From top-rated local favorites</p>
+                        <button class="mt-6 text-brand-700 font-bold text-sm flex items-center underline decoration-2 underline-offset-4 hover:text-brand-800">Explore Restaurants <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                    </div>
+                    <img src="https://cdn-icons-png.flaticon.com/512/1048/1048329.png" class="w-24 h-24 object-contain" alt="Delivery">
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-16">
+            <h2 class="text-xl font-bold text-zinc-900 mb-8 flex items-center">
+                What's on your mind?
+                <div class="h-px flex-1 bg-zinc-100 ml-4"></div>
+            </h2>
+            <div class="flex space-x-6 overflow-x-auto pb-4 scrollbar-hide">
+                <!-- Category Item -->
+                <div class="flex-shrink-0 text-center cursor-pointer group">
+                    <div class="w-20 h-20 bg-white rounded-full p-1 border-2 border-transparent group-hover:border-brand-500 transition-all overflow-hidden shadow-sm">
+                        <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover rounded-full" alt="Pizza">
+                    </div>
+                    <p class="mt-3 font-semibold text-zinc-600 text-sm group-hover:text-brand-600">Pizza</p>
+                </div>
+                <div class="flex-shrink-0 text-center cursor-pointer group">
+                    <div class="w-20 h-20 bg-white rounded-full p-1 border-2 border-transparent group-hover:border-brand-500 transition-all overflow-hidden shadow-sm">
+                        <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover rounded-full" alt="Burgers">
+                    </div>
+                    <p class="mt-3 font-semibold text-zinc-600 text-sm group-hover:text-brand-600">Burgers</p>
+                </div>
+                <div class="flex-shrink-0 text-center cursor-pointer group">
+                    <div class="w-20 h-20 bg-white rounded-full p-1 border-2 border-transparent group-hover:border-brand-500 transition-all overflow-hidden shadow-sm">
+                        <img src="https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover rounded-full" alt="Sushi">
+                    </div>
+                    <p class="mt-3 font-semibold text-zinc-600 text-sm group-hover:text-brand-600">Sushi</p>
+                </div>
+                <div class="flex-shrink-0 text-center cursor-pointer group">
+                    <div class="w-20 h-20 bg-white rounded-full p-1 border-2 border-transparent group-hover:border-brand-500 transition-all overflow-hidden shadow-sm">
+                        <img src="https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover rounded-full" alt="Desserts">
+                    </div>
+                    <p class="mt-3 font-semibold text-zinc-600 text-sm group-hover:text-brand-600">Desserts</p>
+                </div>
+                <div class="flex-shrink-0 text-center cursor-pointer group">
+                    <div class="w-20 h-20 bg-white rounded-full p-1 border-2 border-transparent group-hover:border-brand-500 transition-all overflow-hidden shadow-sm">
+                        <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover rounded-full" alt="Salads">
+                    </div>
+                    <p class="mt-3 font-semibold text-zinc-600 text-sm group-hover:text-brand-600">Salads</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Restaurant Grid -->
+        <section>
+            <div class="flex justify-between items-end mb-10 relative">
+                <div>
+                    <h2 class="text-2xl font-bold text-zinc-900 tracking-tight">Top picks for you</h2>
+                    <p class="text-zinc-400 text-sm">Discover the best-rated spots in your city</p>
+                </div>
+                <div class="flex space-x-3">
+                    <button id="open-sidebar-btn" class="md:hidden px-5 py-2.5 bg-white border border-zinc-200 rounded-xl text-xs font-bold text-zinc-600 hover:bg-zinc-50 transition flex items-center">
+                        <i class="fa-solid fa-filter mr-2"></i> FILTER
+                    </button>
+                    <button class="px-5 py-2.5 bg-white border border-zinc-200 rounded-xl text-xs font-bold text-zinc-600 hover:bg-zinc-50 transition">SORT BY</button>
+                </div>
+            </div>
+
+            <!-- Skeleton Loader Grid -->
+            <div id="skeleton-loader-grid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-12">
+                <!-- Skeleton Card 1 -->
+                <div class="rounded-2xl overflow-hidden">
+                    <div class="h-56 bg-zinc-100 rounded-2xl animate-pulse"></div>
+                    <div class="mt-4 space-y-3">
+                        <div class="h-5 bg-zinc-100 rounded w-3/4 animate-pulse"></div>
+                        <div class="h-4 bg-zinc-100 rounded w-1/2 animate-pulse"></div>
+                    </div>
+                </div>
+                <!-- ... other skeletons ... -->
+            </div>
+
+            <!-- Actual Restaurant Grid -->
+            <div id="restaurant-grid-container" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-12 hidden">
+                <!-- Restaurant Card -->
+                <div class="restaurant-card group cursor-pointer" data-name="Pizza Planet" data-categories="Pizzas, Italian, Beverages" data-rating="4.5" data-price-range="$$" data-delivery-time="25">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                        <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80" alt="Pizza" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider text-zinc-900 shadow-sm border border-zinc-100">Free Delivery</div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Pizza Planet</h3>
+                            <div class="flex items-center bg-brand-50 text-brand-700 px-2 py-1 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.5
+                            </div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">Pizzas • Italian • $$</p>
+                        <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                            <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 25-30m</span>
+                            <span class="w-1 h-1 rounded-full bg-zinc-300"></span>
+                            <span class="font-semibold text-zinc-900 italic">Get 10% OFF</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Repeat Restaurant Card -->
+                <div class="restaurant-card group cursor-pointer" data-name="Burger King" data-categories="Burgers, American, Fast Food" data-rating="4.2" data-price-range="$$" data-delivery-time="15">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                        <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80" alt="Burger" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Burger King</h3>
+                            <div class="flex items-center bg-green-500 text-white px-2 py-1 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.2
+                            </div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">Burgers • American • $</p>
+                        <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                            <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 15-20m</span>
+                            <span class="w-1 h-1 rounded-full bg-zinc-300"></span>
+                            <span class="font-semibold text-zinc-900 italic">Min. order $10</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Repeat Restaurant Card -->
+                <div class="restaurant-card group cursor-pointer" data-name="Sushi Zen" data-categories="Japanese, Seafood" data-rating="4.8" data-price-range="$$$" data-delivery-time="30">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                        <img src="https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=80" alt="Sushi" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-brand-600 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm">Trending</div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Sushi Zen</h3>
+                            <div class="flex items-center bg-green-500 text-white px-2 py-1 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.8
+                            </div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">Japanese • Seafood • $$$</p>
+                        <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                            <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 30-40m</span>
+                            <span class="w-1 h-1 rounded-full bg-zinc-300"></span>
+                            <span class="font-semibold text-zinc-900 italic">New on Foodie.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Repeat Restaurant Card -->
+                <div class="restaurant-card group cursor-pointer" data-name="The Green Bowl" data-categories="Salads, Healthy, Vegan" data-rating="4.4" data-price-range="$$" data-delivery-time="20">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                        <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80" alt="Salad" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">The Green Bowl</h3>
+                            <div class="flex items-center bg-green-500 text-white px-2 py-1 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.4
+                            </div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">Salads • Healthy • $$</p>
+                        <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                            <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 20-25m</span>
+                            <span class="w-1 h-1 rounded-full bg-zinc-300"></span>
+                            <span class="font-semibold text-zinc-900 italic">Free item with order</span>
+                        </div>
+                    </div>
+                </div>
+
+            <!-- Additional Restaurants for Load More Simulation -->
+            <div class="restaurant-card group cursor-pointer hidden-load" style="display: none;" data-name="Taco Bell" data-categories="Mexican, Fast Food" data-rating="4.1" data-price-range="$" data-delivery-time="15">
+                <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                    <img src="https://images.unsplash.com/photo-1552332386-f8dd00dc2f85?auto=format&fit=crop&w=800&q=80" alt="Tacos" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Taco Bell</h3>
+                        <div class="flex items-center bg-brand-50 text-brand-700 px-2 py-1 rounded-lg text-xs font-bold">
+                            <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.1
+                        </div>
+                    </div>
+                    <p class="text-zinc-400 text-sm font-medium mt-0.5">Mexican • Fast Food • $</p>
+                    <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                        <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 10-15m</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="restaurant-card group cursor-pointer hidden-load" style="display: none;" data-name="Pasta Bar" data-categories="Italian, Pasta" data-rating="4.6" data-price-range="$$" data-delivery-time="35">
+                <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl group-hover:shadow-zinc-200">
+                    <img src="https://images.unsplash.com/photo-1473093226795-af9932fe5856?auto=format&fit=crop&w=800&q=80" alt="Pasta" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Pasta Bar</h3>
+                        <div class="flex items-center bg-brand-50 text-brand-700 px-2 py-1 rounded-lg text-xs font-bold">
+                            <i class="fa-solid fa-star text-[10px] mr-1"></i> 4.6
+                        </div>
+                    </div>
+                    <p class="text-zinc-400 text-sm font-medium mt-0.5">Italian • Pasta • $$</p>
+                    <div class="flex items-center text-zinc-500 text-xs mt-3 space-x-3">
+                        <span class="flex items-center"><i class="fa-regular fa-clock mr-1.5 text-brand-500"></i> 30-35m</span>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+        <!-- Load More Button -->
+        <div class="mt-16 text-center" id="load-more-container">
+            <button id="load-more-btn" class="px-10 py-4 bg-white border border-zinc-200 text-zinc-900 font-bold rounded-2xl hover:bg-zinc-50 transition shadow-sm hover:shadow-md">
+                Load More Restaurants
+            </button>
+        </div>
+
+        </section>
+    </main>
+    </div> <!-- End of flex-1 for main content -->
+
+    <!-- Footer -->
+    <footer class="bg-zinc-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div>
+                <h3 class="text-xl font-bold mb-4 text-brand-500">FOODIE.</h3>
+                <p class="text-zinc-400 text-sm">© 2023 FoodieExpress Technologies Ltd</p>
+            </div>
+            <div>
+                <h4 class="font-bold mb-4 uppercase text-xs tracking-widest text-zinc-500">Company</h4>
+                <ul class="space-y-2 text-sm text-zinc-400">
+                    <li><a href="#" class="hover:text-white">About</a></li>
+                    <li><a href="#" class="hover:text-white">Careers</a></li>
+                    <li><a href="#" class="hover:text-white">Team</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="font-bold mb-4 uppercase text-xs tracking-widest text-zinc-500">Contact Us</h4>
+                <ul class="space-y-2 text-sm text-zinc-400">
+                    <li><a href="#" class="hover:text-white">Help & Support</a></li>
+                    <li><a href="#" class="hover:text-white">Partner with us</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="font-bold mb-4 uppercase text-xs tracking-widest text-zinc-500">Legal</h4>
+                <ul class="space-y-2 text-sm text-zinc-400">
+                    <li><a href="#" class="hover:text-white">Terms & Conditions</a></li>
+                    <li><a href="#" class="hover:text-white">Privacy Policy</a></li>
+                </ul>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Restaurant Detail Modal with Transitions -->
+    <div id="restaurant-modal" class="fixed inset-0 z-[60] opacity-0 pointer-events-none flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm transition-opacity" id="modal-overlay"></div>
+        <div class="relative min-h-screen flex items-center justify-center p-4">
+            <div id="modal-content" class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl transform transition-all scale-95 opacity-0 border border-zinc-100">
+                <div class="p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 id="modal-title" class="text-3xl font-extrabold text-zinc-900">Restaurant Name</h2>
+                        <button id="close-modal" class="text-zinc-400 hover:text-zinc-600 transition">
+                            <i class="fa-solid fa-xmark text-2xl"></i>
+                        </button>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-zinc-800 mb-4 border-b border-zinc-100 pb-2">Popular Dishes</h3>
+                            <ul id="modal-menu-list" class="space-y-4">
+                                <!-- Menu items will be injected here -->
+                            </ul>
+                        </div>
+                        <button class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold hover:bg-brand-700 transition shadow-lg shadow-brand-200">
+                            Continue to Order
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- General Purpose Modal (for Help, Login, Cart) -->
+    <div id="general-modal" class="fixed inset-0 z-[70] opacity-0 pointer-events-none flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm transition-opacity" id="general-modal-overlay"></div>
+        <div class="relative w-full flex items-center justify-center">
+            <div id="general-modal-content" class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl transform transition-all scale-95 opacity-0">
+                <div class="p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 id="general-modal-title" class="text-2xl font-bold text-gray-900">Title</h2>
+                        <button id="close-general-modal" class="text-gray-400 hover:text-gray-600 transition">
+                            <i class="fa-solid fa-xmark text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="general-modal-body" class="space-y-4">
+                        <!-- Dynamic Content Injected Here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let cart = [];
+        let currentUser = null;
+
+        const loadUser = () => {
+            const savedUser = localStorage.getItem('foodie_current_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                updateAuthUI();
+                if (currentUser && !currentUser.balance) currentUser.balance = 500.00; 
+                if (currentUser && !currentUser.balance) currentUser.balance = 500.00;
+                if (currentUser && !currentUser.addresses) currentUser.addresses = [];
+            }
+        };
+
+        const updateAuthUI = () => {
+            const authLinks = [document.getElementById('auth-nav-link'), document.getElementById('mobile-auth-nav-link')];
+            authLinks.forEach(link => {
+                if (link) {
+                    if (currentUser) {
+                        link.innerHTML = `<i class="fa-regular fa-user mr-2 text-brand-600"></i> Profile`;
+                        link.setAttribute('data-nav', 'Profile');
+                    } else {
+                        link.innerHTML = `<i class="fa-regular fa-user mr-2"></i> Sign In`;
+                        link.setAttribute('data-nav', 'Sign In');
+                    }
+                }
+            });
+        };
+        
+        const loadCart = () => {
+            const savedCart = localStorage.getItem('foodie_cart');
+            if (savedCart) {
+                cart = JSON.parse(savedCart);
+                updateCartUI();
+            }
+        };
+
+        const saveCart = () => {
+            localStorage.setItem('foodie_cart', JSON.stringify(cart));
+        };
+
+        // Toast Notification System
+        const showToast = (message, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `transform translate-y-10 opacity-0 transition-all duration-300 pointer-events-auto bg-zinc-900 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-zinc-700`;
+            
+            const icon = type === 'success' ? 'fa-check-circle text-brand-500' : 'fa-info-circle text-blue-400';
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span class="text-sm font-bold">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+
+        const updateCartUI = () => {
+            const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.querySelectorAll('.cart-badge').forEach(badge => {
+                badge.innerText = totalCount;
+                badge.style.display = totalCount > 0 ? 'flex' : 'none';
+            });
+            saveCart();
+        };
+
+        const removeFromCart = (itemName) => {
+            const index = cart.findIndex(item => item.name === itemName);
+            if (index > -1) {
+                if (cart[index].quantity > 1) {
+                    cart[index].quantity -= 1;
+                } else {
+                    cart.splice(index, 1);
+                }
+            }
+            updateCartUI();
+            // Re-render cart modal if it's open
+            if (!genModal.classList.contains('opacity-0') && genModalTitle.innerText === 'Your Shopping Cart') {
+                genModalBody.innerHTML = renderCartContent();
+            }
+        };
+
+        const renderProfileContent = () => {
+            if (!currentUser) return '';
+            const addressesHTML = (currentUser.addresses || []).map((addr, idx) => `
+                <div class="flex justify-between items-center p-3 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-100 dark:border-zinc-700 mb-2">
+                    <span class="text-sm text-zinc-600 dark:text-zinc-300">${addr}</span>
+                    <button onclick="removeAddress(${idx})" class="text-red-500 hover:text-red-700 transition"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="space-y-6">
+                    <div class="flex items-center justify-between p-4 bg-zinc-50 rounded-2xl border border-zinc-100">
+                    <div class="flex items-center justify-between p-4 bg-zinc-50 dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center text-2xl font-black italic">
+                                ${currentUser.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-lg text-zinc-900">${currentUser.name}</h3>
+                                <p class="text-sm text-zinc-500">${currentUser.email}</p>
+                                <h3 class="font-bold text-lg text-zinc-900 dark:text-zinc-100">${currentUser.name}</h3>
+                                <p class="text-sm text-zinc-500 dark:text-zinc-400">${currentUser.email}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Balance</p>
+                            <p class="text-xl font-black text-brand-600">$${(currentUser.balance || 0).toFixed(2)}</p>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <button class="w-full text-left p-3 hover:bg-zinc-50 rounded-xl transition font-semibold text-sm flex items-center gap-3 text-zinc-700">
+                    
+                    <div>
+                        <h4 class="font-bold text-zinc-800 dark:text-zinc-200 mb-3 text-sm">Delivery Addresses</h4>
+                        <div class="mb-4">${addressesHTML || '<p class="text-xs text-zinc-500 italic">No addresses saved.</p>'}</div>
+                        <div class="flex gap-2">
+                            <input type="text" id="new-address-input" placeholder="Add new address..." class="flex-1 p-3 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500">
+                            <button onclick="saveNewAddress()" class="bg-brand-600 text-white px-4 py-2 rounded-xl font-bold text-xs">Add</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+                        <button class="w-full text-left p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-xl transition font-semibold text-sm flex items-center gap-3 text-zinc-700 dark:text-zinc-300">
+                            <i class="fa-solid fa-clock-rotate-left w-5 text-zinc-400"></i> My Orders
+                        </button>
+                        <button class="w-full text-left p-3 hover:bg-zinc-50 rounded-xl transition font-semibold text-sm flex items-center gap-3 text-zinc-700">
+                            <i class="fa-solid fa-location-dot w-5 text-zinc-400"></i> Saved Addresses
+                        </button>
+                        <button onclick="handleLogout()" class="w-full text-left p-3 text-red-500 hover:bg-red-50 rounded-xl transition font-semibold text-sm flex items-center gap-3 mt-4">
+                        <button onclick="handleLogout()" class="w-full text-left p-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition font-semibold text-sm flex items-center gap-3 mt-2">
+                            <i class="fa-solid fa-right-from-bracket w-5"></i> Logout
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        window.saveNewAddress = () => {
+            const addr = document.getElementById('new-address-input').value.trim();
+            if (addr) {
+                currentUser.addresses = currentUser.addresses || [];
+                currentUser.addresses.push(addr);
+                
+                // Persist current session
+                localStorage.setItem('foodie_current_user', JSON.stringify(currentUser));
+                
+                // Sync with stored users array
+                const users = JSON.parse(localStorage.getItem('foodie_users') || '[]');
+                const uIdx = users.findIndex(u => u.email === currentUser.email);
+                if (uIdx > -1) {
+                    users[uIdx].addresses = currentUser.addresses;
+                    localStorage.setItem('foodie_users', JSON.stringify(users));
+                }
+                
+                showToast('Address added!');
+                genModalBody.innerHTML = renderProfileContent();
+            }
+        };
+
+        window.removeAddress = (index) => {
+            currentUser.addresses.splice(index, 1);
+            localStorage.setItem('foodie_current_user', JSON.stringify(currentUser));
+            
+            const users = JSON.parse(localStorage.getItem('foodie_users') || '[]');
+            const uIdx = users.findIndex(u => u.email === currentUser.email);
+            if (uIdx > -1) {
+                users[uIdx].addresses = currentUser.addresses;
+                localStorage.setItem('foodie_users', JSON.stringify(users));
+            }
+            
+            genModalBody.innerHTML = renderProfileContent();
+        };
+
+        window.toggleDarkMode = () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('foodie_theme', isDark ? 'dark' : 'light');
+        };
+
+        const initTheme = () => {
+            const savedTheme = localStorage.getItem('foodie_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        };
+
+        window.handleLogout = () => {
+            currentUser = null;
+            localStorage.removeItem('foodie_current_user');
+            updateAuthUI();
+            hideGeneralModal();
+            showToast('Logged out successfully', 'info');
+        };
+
+        const addToCart = (itemName, price) => {
+            const existingItem = cart.find(item => item.name === itemName);
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cart.push({ name: itemName, price: price, quantity: 1 });
+            }
+            updateCartUI();
+            showToast(`${itemName} added to cart!`);
+        };
+
+        const renderCartContent = () => {
+            if (cart.length === 0) {
+                return `
+                    <div class="text-center py-6">
+                        <div class="text-6xl mb-4 text-zinc-400">🛒</div>
+                        <p class="text-zinc-500 text-lg mb-6">Your cart is empty.</p>
+                        <button onclick="hideGeneralModal()" class="bg-brand-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-brand-700 transition">Start Shopping</button>
+                    </div>
+                `;
+            }
+
+            let total = 0;
+            const itemsHTML = cart.map(item => {
+                const itemTotal = parseFloat(item.price.replace('$', '')) * item.quantity;
+                total += itemTotal;
+                return `
+                    <div class="flex justify-between items-center p-3 bg-zinc-50 rounded-xl border border-zinc-100">
+                    <div class="flex justify-between items-center p-3 bg-zinc-50 dark:bg-zinc-800 rounded-xl border border-zinc-100 dark:border-zinc-700">
+                        <div class="flex items-center gap-4">
+                            <div class="flex flex-col items-center bg-white border border-zinc-200 rounded-lg overflow-hidden">
+                                <button onclick="addToCart('${item.name}', '${item.price}')" class="px-2 hover:bg-zinc-50 text-brand-600"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                            <div class="flex flex-col items-center bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg overflow-hidden">
+                                <button onclick="addToCart('${item.name}', '${item.price}')" class="px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-brand-600"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                                <span class="text-xs font-black px-2 py-0.5">${item.quantity}</span>
+                                <button onclick="removeFromCart('${item.name}')" class="px-2 hover:bg-zinc-50 text-zinc-400"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                                <button onclick="removeFromCart('${item.name}')" class="px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-400"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                            </div>
+                            <div>
+                                <p class="font-bold text-zinc-800 text-sm">${item.name}</p>
+                                <p class="text-xs text-zinc-500">${item.price} each</p>
+                                <p class="font-bold text-zinc-800 dark:text-zinc-200 text-sm">${item.name}</p>
+                                <p class="text-xs text-zinc-500 dark:text-zinc-400">${item.price} each</p>
+                            </div>
+                        </div>
+                        <p class="font-bold text-brand-600 text-sm">$${itemTotal.toFixed(2)}</p>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="space-y-4">
+                    <div class="max-h-64 overflow-y-auto space-y-2 pr-2 scrollbar-hide">${itemsHTML}</div>
+                    <div class="border-t border-zinc-100 pt-4 flex justify-between items-center">
+                        <span class="text-zinc-500 font-medium">Total Amount</span>
+                        <span class="text-xl font-black text-zinc-900">$${total.toFixed(2)}</span>
+                    </div>
+                    <button class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold hover:bg-brand-700 transition shadow-lg shadow-brand-200" onclick="showGeneralModal(navActions['Payment'].title, navActions['Payment'].body, 'max-w-md')">Checkout</button>
+                </div>
+            `;
+        };
+
+        window.handlePayment = () => {
+            const method = document.querySelector('input[name="pay-method"]:checked').value;
+            if (method === 'card') {
+                const num = document.getElementById('cc-num').value;
+                if (num.replace(/\s/g, '').length < 16) {
+                    showToast('Invalid Card Details', 'info');
+                    return;
+                }
+            }
+            
+            const cartTotal = cart.reduce((sum, i) => sum + (parseFloat(i.price.replace('$', '')) * i.quantity), 0);
+            if (currentUser && currentUser.balance >= cartTotal) {
+                currentUser.balance -= cartTotal;
+                localStorage.setItem('foodie_current_user', JSON.stringify(currentUser));
+                cart = [];
+                updateCartUI();
+                showGeneralModal(navActions['TrackOrder'].title, navActions['TrackOrder'].body, 'max-w-lg');
+                setTimeout(initMap, 500);
+            } else {
+                showToast('Insufficient Balance', 'info');
+            }
+        };
+
+        const initMap = () => {
+            const mapCont = document.getElementById('map-view');
+            if (!mapCont) return;
+            const map = L.map('map-view').setView([51.505, -0.09], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            L.marker([51.505, -0.09]).addTo(map).bindPopup('Your Food is here!').openPopup();
+        };
+
+        // Masking logic
+        document.addEventListener('input', (e) => {
+            if (e.target.id === 'cc-num') {
+                let v = e.target.value.replace(/\D/g, '');
+                let out = '';
+                for(let i=0; i<v.length && i<16; i++) {
+                    if(i>0 && i%4===0) out += ' ';
+                    out += v[i];
+                }
+                e.target.value = out;
+            }
+            if (e.target.name === 'pay-method') {
+                const fields = document.getElementById('card-extra-fields');
+                if (fields) fields.style.display = e.target.value === 'card' ? 'block' : 'none';
+            }
+        });
+
+        // Mobile Menu Toggle Logic
+        const mobileMenuBtn = document.getElementById('mobile-menu-button');
+        const mobileMenu = document.getElementById('mobile-menu');
+
+        mobileMenuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+
+        // Search Filter Logic
+        const searchInput = document.getElementById('search-input');
+        const restaurantCards = document.querySelectorAll('.restaurant-card');
+
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            restaurantCards.forEach(card => {
+                const name = card.querySelector('h3').innerText.toLowerCase();
+                const categories = card.querySelector('p').innerText.toLowerCase();
+                
+                if (name.includes(query) || categories.includes(query)) {
+                    card.classList.remove('card-hidden');
+                    card.style.position = 'relative';
+                    card.style.display = 'block';
+                } else {
+                    card.classList.add('card-hidden');
+                    setTimeout(() => {
+                        if (card.classList.contains('card-hidden')) {
+                            card.style.display = 'none';
+                        }
+                    }, 400);
+                }
+            });
+        });
+
+        // Modal Logic
+        const modal = document.getElementById('restaurant-modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const closeModalBtn = document.getElementById('close-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMenuList = document.getElementById('modal-menu-list');
+
+        const menuData = {
+            "Pizza Planet": ["Margherita Pizza - $12", "Pepperoni Feast - $15", "Garlic Bread - $5", "Coke 500ml - $2"],
+            "Burger King": ["Whopper Meal - $10", "Chicken Royale - $9", "Onion Rings - $4", "Chocolate Shake - $5"],
+            "Sushi Zen": ["Dragon Roll - $18", "Salmon Nigiri - $14", "Miso Soup - $3", "Matcha Tea - $4"],
+            "The Green Bowl": ["Quinoa Salad - $11", "Avocado Toast - $9", "Green Smoothie - $6", "Fruit Bowl - $7"],
+            "Local Bistro": ["Farm Salad - $14", "Steak Frites - $24", "House Wine - $8"],
+            "Neighborhood Grill": ["Classic Wings - $12", "Garden Pasta - $16", "Draft Beer - $6"]
+        };
+
+        // Refactored to Event Delegation for dynamic cards
+        restaurantGridContainer.addEventListener('click', (e) => {
+            const card = e.target.closest('.restaurant-card');
+            if (!card) return;
+
+            const name = card.querySelector('h3').innerText;
+            modalTitle.innerText = name;
+            
+            modalMenuList.innerHTML = '';
+            const items = menuData[name] || ["Menu coming soon!"];
+            items.forEach(item => {
+                const [itemName, itemPrice] = item.split(' - ');
+                const li = document.createElement('li');
+                li.className = "flex justify-between items-center p-3 bg-zinc-50 rounded-xl text-zinc-700 font-medium border border-zinc-100";
+                li.innerHTML = `
+                    <span>${itemName}</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-brand-600 font-bold">${itemPrice || ''}</span>
+                        <button class="bg-white border border-zinc-200 text-brand-600 px-3 py-1 rounded-lg text-xs font-black hover:bg-brand-600 hover:text-white transition" 
+                                onclick="addToCart('${itemName}', '${itemPrice}')">
+                            ADD
+                        </button>
+                    </div>`;
+                modalMenuList.appendChild(li);
+            });
+
+            modal.classList.remove('pointer-events-auto', 'opacity-0');
+            modal.classList.add('opacity-100', 'pointer-events-auto');
+            modalContent.classList.remove('scale-95', 'opacity-0');
+            modalContent.classList.add('scale-100', 'opacity-100');
+            document.body.style.overflow = 'hidden';
+        });
+
+        const hideModal = () => {
+            modal.classList.remove('opacity-100', 'pointer-events-auto');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            document.body.style.overflow = '';
+        };
+
+        closeModalBtn.addEventListener('click', hideModal);
+        modalOverlay.addEventListener('click', hideModal);
+
+        // General Modal Utility Logic
+        const genModal = document.getElementById('general-modal');
+        const genModalContent = document.getElementById('general-modal-content');
+        const genModalTitle = document.getElementById('general-modal-title');
+        const genModalBody = document.getElementById('general-modal-body');
+        const genModalOverlay = document.getElementById('general-modal-overlay');
+        const closeGenModalBtn = document.getElementById('close-general-modal');
+
+        const showGeneralModal = (title, contentHTML, widthClass = 'max-w-md') => {
+            genModalTitle.innerText = title;
+            genModalBody.innerHTML = contentHTML;
+            genModalContent.classList.remove('max-w-md', 'max-w-lg', 'max-w-xl'); // Reset width
+            genModalContent.classList.add(widthClass); // Apply new width
+            genModalContent.classList.add(widthClass);
+            genModalContent.className += " bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100";
+            genModal.classList.remove('opacity-0', 'pointer-events-none');
+            genModal.classList.add('opacity-100', 'pointer-events-auto');
+            genModalContent.classList.remove('scale-95', 'opacity-0');
+            genModalContent.classList.add('scale-100', 'opacity-100');
+            document.body.style.overflow = 'hidden';
+        };
+
+        const hideGeneralModal = () => {
+            genModal.classList.remove('opacity-100', 'pointer-events-auto');
+            genModal.classList.add('opacity-0', 'pointer-events-none');
+            genModalContent.classList.remove('scale-100', 'opacity-100');
+            genModalContent.classList.add('scale-95', 'opacity-0');
+            document.body.style.overflow = '';
+        };
+
+        closeGenModalBtn.addEventListener('click', hideGeneralModal);
+        genModalOverlay.addEventListener('click', hideGeneralModal);
+
+        // Debounce utility function
+        const debounce = (func, delay) => {
+            let timeout;
+            return function(...args) {
+                const context = this;
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(context, args), delay);
+            };
+        };
+
+        // Skeleton Loader Logic
+        const skeletonLoaderGrid = document.getElementById('skeleton-loader-grid');
+        const restaurantGridContainer = document.getElementById('restaurant-grid-container');
+
+        const loadContent = () => {
+            setTimeout(() => {
+                if (skeletonLoaderGrid) skeletonLoaderGrid.classList.add('hidden');
+                restaurantGridContainer.classList.remove('hidden');
+            }, 2000); // Simulate 2 seconds loading time
+        };
+
+        // Load More Logic
+        const loadMoreBtn = document.getElementById('load-more-btn');
+        loadMoreBtn.addEventListener('click', () => {
+            loadMoreBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin mr-2"></i> Loading...';
+            setTimeout(() => {
+                document.querySelectorAll('.restaurant-card.hidden-load').forEach(card => {
+                    card.style.display = 'block';
+                    card.classList.remove('hidden-load', 'card-hidden');
+                });
+                document.getElementById('load-more-container').classList.add('hidden');
+            }, 1000);
+        });
+
+        // Filter Sidebar Logic
+        const filterSidebar = document.getElementById('filter-sidebar');
+        const openSidebarBtn = document.getElementById('open-sidebar-btn');
+        const closeSidebarBtn = document.getElementById('close-sidebar');
+        const filterInputs = document.querySelectorAll('#filter-sidebar input');
+        const applyFiltersBtn = document.getElementById('apply-filters-btn');
+        const clearFiltersBtn = document.getElementById('clear-filters-btn');
+
+        openSidebarBtn.addEventListener('click', () => {
+            filterSidebar.classList.remove('-translate-x-full');
+            filterSidebar.classList.add('translate-x-0');
+            document.body.style.overflow = 'hidden'; // Prevent scrolling
+        });
+
+        closeSidebarBtn.addEventListener('click', () => {
+            filterSidebar.classList.remove('translate-x-0');
+            filterSidebar.classList.add('-translate-x-full');
+            document.body.style.overflow = '';
+        });
+
+        const applyFilters = () => {
+            const activeFilters = {
+                price: [],
+                rating: 0, // Default to any rating
+                time: 0,   // Default to any time
+            };
+
+            // Collect active filters
+            filterInputs.forEach(input => {
+                if (input.checked) {
+                    const group = input.dataset.filterGroup;
+                    const value = input.dataset.filterValue;
+
+                    if (group === 'price') {
+                        activeFilters.price.push(value);
+                    } else if (group === 'rating') {
+                        activeFilters.rating = parseFloat(value);
+                    } else if (group === 'time') {
+                        activeFilters.time = parseInt(value);
+                    }
+                }
+            });
+
+            restaurantCards.forEach(card => {
+                const cardPrice = card.dataset.priceRange;
+                const cardRating = parseFloat(card.dataset.rating);
+                const cardDeliveryTime = parseInt(card.dataset.deliveryTime);
+
+                let matchesPrice = activeFilters.price.length === 0 || activeFilters.price.includes(cardPrice);
+                let matchesRating = activeFilters.rating === 0 || cardRating >= activeFilters.rating;
+                let matchesTime = activeFilters.time === 0 || cardDeliveryTime <= activeFilters.time;
+
+                if (matchesPrice && matchesRating && matchesTime) {
+                    card.classList.remove('card-hidden');
+                    card.style.position = 'relative';
+                    card.style.display = 'block';
+                } else {
+                    card.classList.add('card-hidden');
+                    setTimeout(() => {
+                        if (card.classList.contains('card-hidden')) {
+                            card.style.display = 'none';
+                        }
+                    }, 400);
+                }
+            });
+            // Close sidebar on mobile after applying filters
+            if (window.innerWidth < 768) { // Tailwind's 'md' breakpoint
+                hideSidebar();
+            }
+        };
+
+        const clearFilters = () => {
+            filterInputs.forEach(input => {
+                if (input.type === 'checkbox') {
+                    input.checked = false;
+                } else if (input.type === 'radio' && input.dataset.filterValue === '0') {
+                    input.checked = true; // Set 'Any Rating' as default
+                }
+            });
+            applyFilters(); // Re-apply filters to show all restaurants
+        };
+
+        filterInputs.forEach(input => input.addEventListener('change', applyFilters));
+        applyFiltersBtn.addEventListener('click', applyFilters);
+        clearFiltersBtn.addEventListener('click', clearFilters);
+
+        // Mapping Nav Actions to Content
+        const navActions = {
+            'Help': {
+                title: 'Help Center',
+                body: `
+                    <div class="text-zinc-600">
+                        <p class="mb-4 font-medium">Hi there! How can we help?</p>
+                        <ul class="space-y-2">
+                            <li class="p-4 bg-zinc-50 rounded-xl hover:bg-zinc-100 cursor-pointer transition">Track my current order</li>
+                            <li class="p-4 bg-zinc-50 rounded-xl hover:bg-zinc-100 cursor-pointer transition">Issues with a previous order</li>
+                            <li class="p-4 bg-zinc-50 rounded-xl hover:bg-zinc-100 cursor-pointer transition">Payment & Refund queries</li>
+                        </ul>
+                        <button class="w-full mt-6 py-3 bg-brand-50 text-brand-600 font-bold rounded-xl hover:bg-brand-100 transition">Contact Support</button>
+                    </div>
+                `
+            },
+            'Sign In': {
+                title: 'Login to Foodie',
+                body: `
+                    <div id="auth-form-container">
+                        <!-- Sign In Form -->
+                        <form id="signin-form" class="space-y-4">
+                            <input type="email" id="login-email" required placeholder="Email Address" class="w-full p-4 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800">
+                            <input type="password" id="login-password" required placeholder="Password" class="w-full p-4 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800">
+                            <input type="email" id="login-email" required placeholder="Email Address" class="w-full p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-zinc-800">
+                            <input type="password" id="login-password" required placeholder="Password" class="w-full p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-zinc-800">
+                            <button type="submit" class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold shadow-lg shadow-brand-200 hover:bg-brand-700 transition">Continue</button>
+                            <p class="text-center text-sm text-zinc-500">New here? <a href="#" id="show-signup" class="text-brand-600 font-bold hover:underline">Create an account</a></p>
+                        </form>
+                        <!-- Sign Up Form (initially hidden) -->
+                        <form id="signup-form" class="space-y-4 hidden">
+                            <input type="text" id="reg-name" required placeholder="Full Name" class="w-full p-4 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800">
+                            <input type="email" id="reg-email" required placeholder="Email Address" class="w-full p-4 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800">
+                            <input type="password" id="reg-password" required placeholder="Password" class="w-full p-4 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800">
+                            <input type="text" id="reg-name" required placeholder="Full Name" class="w-full p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-zinc-800">
+                            <input type="email" id="reg-email" required placeholder="Email Address" class="w-full p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-zinc-800">
+                            <input type="password" id="reg-password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-zinc-800 dark:text-zinc-100 dark:bg-zinc-800">
+                            <button type="submit" class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold shadow-lg shadow-brand-200 hover:bg-brand-700 transition">Sign Up</button>
+                            <p class="text-center text-sm text-zinc-500">Already have an account? <a href="#" id="show-signin" class="text-brand-600 font-bold hover:underline">Sign In</a></p>
+                        </form>
+                    </div>
+                `
+            },
+            'Cart': { title: 'Your Shopping Cart' },
+            'Profile': { title: 'Your Profile' },
+            'Payment': {
+                title: 'Secure Checkout',
+                body: `
+                    <div class="space-y-4">
+                        <div class="p-4 bg-zinc-50 rounded-2xl border border-zinc-100">
+                            <label class="flex items-center gap-3 cursor-pointer mb-4">
+                                <input type="radio" name="pay-method" value="card" class="form-radio text-brand-600" checked>
+                                <span class="font-bold text-zinc-800">Credit / Debit Card</span>
+                            </label>
+                            <div id="card-extra-fields" class="space-y-3">
+                                <input type="text" id="cc-num" placeholder="0000 0000 0000 0000" class="w-full p-3 border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <input type="text" placeholder="MM/YY" class="p-3 border border-zinc-200 rounded-xl focus:outline-none">
+                                    <input type="password" placeholder="CVV" class="p-3 border border-zinc-200 rounded-xl focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="handlePayment()" class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold shadow-lg shadow-brand-200">Confirm Order</button>
+                    </div>`
+            },
+            'TrackOrder': {
+                title: 'Track Your Order',
+                body: `
+                    <div class="space-y-4">
+                        <div id="map-view" class="h-64 w-full rounded-2xl border border-zinc-200 z-10"></div>
+                        <div class="p-4 bg-brand-50 text-brand-700 rounded-2xl flex items-center gap-3 font-bold">
+                            <i class="fa-solid fa-bicycle animate-bounce"></i> Driver is on the way!
+                        </div>
+                    </div>`
+            }
+        };
+
+        // Function to handle showing Sign In form
+        const showSignInForm = () => {
+            const authFormContainer = document.getElementById('auth-form-container');
+            if (authFormContainer) {
+                authFormContainer.querySelector('#signin-form').classList.remove('hidden');
+                authFormContainer.querySelector('#signup-form').classList.add('hidden');
+                genModalTitle.innerText = 'Login to Foodie';
+            }
+        };
+
+        // Function to handle showing Sign Up form
+        const showSignUpForm = () => {
+            const authFormContainer = document.getElementById('auth-form-container');
+            if (authFormContainer) {
+                authFormContainer.querySelector('#signin-form').classList.add('hidden');
+                authFormContainer.querySelector('#signup-form').classList.remove('hidden');
+                genModalTitle.innerText = 'Create Your Account';
+            }
+        };
+
+        // Navigation Link Interactivity
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                // Extract text to identify which modal to open
+                const text = link.getAttribute('data-nav') || link.innerText.trim().split('\n')[0];
+                
+                if (navActions[text]) {
+                    e.preventDefault();
+                    const body = text === 'Cart' ? renderCartContent() : (text === 'Profile' ? renderProfileContent() : navActions[text].body);
+                    showGeneralModal(navActions[text].title, body, 'max-w-md');
+
+                    // Special handling for Sign In/Sign Up forms
+                    if (text === 'Sign In') {
+                        // Add event listeners after content is injected
+                        setTimeout(() => {
+                            const showSignupLink = document.getElementById('show-signup');
+                            const showSigninLink = document.getElementById('show-signin');
+                            const signinForm = document.getElementById('signin-form');
+                            const signupForm = document.getElementById('signup-form');
+
+                            if (showSignupLink) {
+                                showSignupLink.addEventListener('click', (event) => {
+                                    event.preventDefault();
+                                    showSignUpForm();
+                                });
+                            }
+                            if (showSigninLink) {
+                                showSigninLink.addEventListener('click', (event) => {
+                                    event.preventDefault();
+                                    showSignInForm();
+                                });
+                            }
+                            if (signinForm) {
+                                signinForm.addEventListener('submit', (event) => {
+                                    event.preventDefault();
+                                    const email = document.getElementById('login-email').value;
+                                    const pass = document.getElementById('login-password').value;
+                                    if(!email || !pass) return showToast('Please fill all fields', 'info');
+                                    const users = JSON.parse(localStorage.getItem('foodie_users') || '[]');
+                                    const user = users.find(u => u.email === email && u.password === pass);
+                                    
+                                    if (user) {
+                                        currentUser = user;
+                                        localStorage.setItem('foodie_current_user', JSON.stringify(user));
+                                        updateAuthUI();
+                                        hideGeneralModal();
+                                        showToast(`Welcome back, ${user.name.split(' ')[0]}!`);
+                                    } else {
+                                        showToast('Invalid email or password', 'info');
+                                    }
+                                });
+                            }
+                            if (signupForm) {
+                                signupForm.addEventListener('submit', (event) => {
+                                    event.preventDefault();
+                                    const name = document.getElementById('reg-name').value.trim();
+                                    const email = document.getElementById('reg-email').value.trim();
+                                    const pass = document.getElementById('reg-password').value;
+
+                                    if(pass.length < 6) return showToast('Password too short', 'info');
+
+                                    const newUser = {
+                                        name: document.getElementById('reg-name').value,
+                                        email: document.getElementById('reg-email').value,
+                                        password: document.getElementById('reg-password').value
+                                        balance: 500.00
+                                        name, email, password: pass,
+                                        balance: 500.00,
+                                        addresses: []
+                                    };
+                                    const users = JSON.parse(localStorage.getItem('foodie_users') || '[]');
+                                    users.push(newUser);
+                                    localStorage.setItem('foodie_users', JSON.stringify(users));
+                                    
+                                    currentUser = newUser;
+                                    localStorage.setItem('foodie_current_user', JSON.stringify(newUser));
+                                    updateAuthUI();
+                                    hideGeneralModal();
+                                    showToast('Account created successfully!');
+                                });
+                            }
+                            showSignInForm(); // Ensure sign-in form is shown by default
+                        }, 0); // Use setTimeout to ensure DOM is updated
+                    }
+                } else if (text === 'Offers') {
+                    // Let default anchor behavior handle smooth scroll
+                }
+            });
+        });
+
+        // Initial setup
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadContent();
+            loadCart();
+            loadUser();
+        });
+
+        // Find Food Button
+        const searchBtn = document.getElementById('find-food-btn');
+        searchBtn.addEventListener('click', () => {
+            const originalText = searchBtn.innerHTML;
+            const address = searchInput.value.trim();
+            
+            if (address) {
+                searchBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin"></i>';
+                setTimeout(() => {
+                    showToast(`Showing results for ${address}`, 'info');
+                    searchBtn.innerHTML = originalText;
+                }, 800);
+            } else {
+                showToast('Please enter your delivery address!', 'info');
+            }
+        });
+
+        // Geolocation: Add more spots by user location
+        const locateBtn = document.getElementById('locate-me-btn');
+        
+        const addNearbySpots = () => {
+            if (document.querySelector('[data-nearby="true"]')) return; // Prevent duplicate injection
+            
+            const nearbyHTML = `
+                <div class="restaurant-card group cursor-pointer" data-nearby="true" data-name="Local Bistro" data-categories="French, Bistro" data-rating="4.9" data-price-range="$$$" data-delivery-time="12">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl">
+                        <img src="https://images.unsplash.com/photo-1550966841-3ee5ad41103a?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-4 left-4 bg-brand-600 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase">Nearest to you</div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Local Bistro</h3>
+                            <div class="flex items-center bg-brand-50 text-brand-700 px-2 py-1 rounded-lg text-xs font-bold"><i class="fa-solid fa-star text-[10px] mr-1"></i> 4.9</div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">French • High-end • 0.5 miles away</p>
+                    </div>
+                </div>
+                <div class="restaurant-card group cursor-pointer" data-nearby="true" data-name="Neighborhood Grill" data-categories="Grill, American" data-rating="4.7" data-price-range="$$" data-delivery-time="18">
+                    <div class="relative h-56 overflow-hidden rounded-2xl shadow-lg transition-all group-hover:shadow-2xl">
+                        <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-4 left-4 bg-zinc-900 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase">0.8 miles away</div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-extrabold text-lg text-zinc-900 group-hover:text-brand-600 transition">Neighborhood Grill</h3>
+                            <div class="flex items-center bg-brand-50 text-brand-700 px-2 py-1 rounded-lg text-xs font-bold"><i class="fa-solid fa-star text-[10px] mr-1"></i> 4.7</div>
+                        </div>
+                        <p class="text-zinc-400 text-sm font-medium mt-0.5">American • Grill • Casual</p>
+                    </div>
+                </div>
+            `;
+            restaurantGridContainer.insertAdjacentHTML('afterbegin', nearbyHTML);
+        };
+
+        locateBtn.addEventListener('click', () => {
+            if (navigator.geolocation) {
+                locateBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin text-brand-600"></i>';
+                navigator.geolocation.getCurrentPosition(position => {
+                    searchInput.value = "Current Location Detected";
+                    showToast("Location found! Adding nearby spots.");
+                    addNearbySpots();
+                    locateBtn.innerHTML = '<i class="fa-solid fa-location-crosshairs text-brand-600"></i>';
+                }, () => {
+                    showToast("Could not access location", "info");
+                    locateBtn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i>';
+                });
+            }
+        });
+
+        // Debounced search input listener
+        searchInput.addEventListener('input', debounce((e) => {
+            const query = e.target.value.toLowerCase().trim();
+            restaurantCards.forEach(card => {
+                const name = card.dataset.name.toLowerCase();
+                const categories = card.dataset.categories.toLowerCase();
+                
+                if (name.includes(query) || categories.includes(query)) {
+                    card.classList.remove('card-hidden');
+                    card.style.position = 'relative';
+                    card.style.display = 'block';
+                } else {
+                    card.classList.add('card-hidden');
+                    setTimeout(() => {
+                        if (card.classList.contains('card-hidden')) {
+                            card.style.display = 'none';
+                        }
+                    }, 400);
+                }
+            });
+        }, 300)); // Debounce by 300ms
+    </script>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+</body>
+</html>
